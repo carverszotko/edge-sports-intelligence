@@ -9,10 +9,11 @@ export default function Home() {
   const [loading, setLoading] = useState(true);
   const [message, setMessage] = useState("");
 
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
   const loadData = async () => {
-    // Load existing paper bets first
     try {
-      const betsRes = await fetch("http://127.0.0.1:8000/api/paper-bets");
+      const betsRes = await fetch(`${apiUrl}/api/paper-bets`);
       const bets = await betsRes.json();
       const games = new Set<string>();
       if (Array.isArray(bets)) {
@@ -21,9 +22,7 @@ export default function Home() {
         });
       }
       setLoggedGames(games);
-    } catch (e) {
-      // ignore
-    }
+    } catch (e) {}
 
     const matchups = [
       { home: "Alabama", away: "Georgia", odds: -150 },
@@ -42,7 +41,7 @@ export default function Home() {
     for (const m of matchups) {
       try {
         const res = await fetch(
-          `http://127.0.0.1:8000/api/value?home_team=${m.home}&away_team=${m.away}&odds=${m.odds}&year=2026`
+          `${apiUrl}/api/value?home_team=${encodeURIComponent(m.home)}&away_team=${encodeURIComponent(m.away)}&odds=${m.odds}&year=2026`
         );
         const data = await res.json();
         if (data.status === "VALUE") {
@@ -57,18 +56,14 @@ export default function Home() {
             ...data,
           });
         }
-      } catch (e) {
-        // skip
-      }
+      } catch (e) {}
     }
     setOpportunities(results);
 
     try {
-      const perf = await fetch("http://127.0.0.1:8000/api/performance");
+      const perf = await fetch(`${apiUrl}/api/performance`);
       setPerformance(await perf.json());
-    } catch (e) {
-      // ignore
-    }
+    } catch (e) {}
 
     setLoading(false);
   };
@@ -79,7 +74,7 @@ export default function Home() {
 
   const logPaperBet = async (opp: any) => {
     try {
-      const res = await fetch("http://127.0.0.1:8000/api/paper-bets", {
+      const res = await fetch(`${apiUrl}/api/paper-bets`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
