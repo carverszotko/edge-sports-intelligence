@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 export default function Home() {
-  const [games, setGames] = useState<any[]>([]);
+  const [report, setReport] = useState<any>(null);
   const [analyses, setAnalyses] = useState<any[]>([]);
   const [performance, setPerformance] = useState<any>(null);
   const [loggedGames, setLoggedGames] = useState<Set<string>>(new Set());
@@ -28,16 +28,15 @@ export default function Home() {
 
     let gameList: any[] = [];
     try {
-      const gamesRes = await fetch(`${apiUrl}/api/games?year=2026`);
-      const gamesData = await gamesRes.json();
-      gameList = (gamesData.games || [])
-        .filter((g: any) => g.home_team && g.away_team && !g.completed)
-        .slice(0, 15);
-      setGames(gameList);
+      const reportRes = await fetch(`${apiUrl}/api/report`);
+      const reportData = await reportRes.json();
+      setReport(reportData);
+      gameList = reportData.games || [];
     } catch (e) {}
 
     const results = [];
     for (const g of gameList) {
+      if (!g.home_team || !g.away_team) continue;
       try {
         const res = await fetch(
           `${apiUrl}/api/value?home_team=${encodeURIComponent(g.home_team)}&away_team=${encodeURIComponent(g.away_team)}&odds=-110&year=2026`
@@ -51,7 +50,10 @@ export default function Home() {
           odds: -110,
           home_team: g.home_team,
           away_team: g.away_team,
-          week: g.week,
+          home_score: g.home_score,
+          away_score: g.away_score,
+          status: g.status,
+          quarter: g.quarter,
           isValue: data.status === "VALUE",
           ...data,
         });
@@ -69,6 +71,8 @@ export default function Home() {
 
   useEffect(() => {
     loadData();
+    const interval = setInterval(loadData, 60000);
+    return () => clearInterval(interval);
   }, []);
 
   const logPaperBet = async (opp: any) => {
@@ -102,17 +106,27 @@ export default function Home() {
     <div className="p-6 space-y-8">
       <div>
         <h1 className="text-2xl font-bold">EDGE Sports Intelligence</h1>
-        <p className="text-sm text-gray-400">Upcoming Games — 2026 Season</p>
+        <p className="text-sm text-gray-400">Live & Upcoming Games</p>
       </div>
 
       {message && <div className="text-sm text-green-400">{message}</div>}
 
+      {report?.content && (
+        <div className="text-sm border border-gray-700 rounded p-3">
+          <div className="text-xs text-gray-500 mb-1">Latest from Live Games Scanner</div>
+          <div>{report.content}</div>
+          {report.updated && (
+            <div className="text-xs text-gray-500 mt-1">Updated: {report.updated}</div>
+          )}
+        </div>
+      )}
+
       <section>
-        <h2 className="text-lg font-semibold mb-3">Upcoming Games</h2>
+        <h2 className="text-lg font-semibold mb-3">Current Games</h2>
         {loading ? (
           <p>Loading games...</p>
         ) : analyses.length === 0 ? (
-          <p className="text-gray-500">No upcoming games found.</p>
+          <p className="text-gray-500">No current games from the scanner yet. Check back in a few minutes.</p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {analyses.map((opp: any) => {
@@ -127,7 +141,14 @@ export default function Home() {
                   }`}
                 >
                   <div className="font-semibold">{opp.matchup}</div>
-                  <div className="text-xs text-gray-400">Week {opp.week || "—"}</div>
+                  <div className="text-xs text-gray-400">
+                    {opp.status || "—"} {opp.quarter ? `• ${opp.quarter}` : ""}
+                  </div>
+                  {(opp.home_score != null || opp.away_score != null) && (
+                    <div className="text-sm mt-1">
+                      Score: {opp.away_score ?? "—"} - {opp.home_score ?? "—"}
+                    </div>
+                  )}
                   <div className="text-sm mt-1">
                     {opp.bet} ({opp.odds > 0 ? "+" : ""}{opp.odds})
                   </div>
@@ -194,7 +215,7 @@ export default function Home() {
       </section>
 
       <p className="text-xs text-gray-500">
-        Paper trading only. Odds currently fixed at -110 until live odds are wired in.
+        Games and scores come from the Live Games Scanner. Odds fixed at -110 until live odds are wired.
       </p>
     </div>
   );
