@@ -26,7 +26,7 @@ from agents.risk_quality.performance_analyst import analyze_performance
 
 router = APIRouter()
 
-latest_report = {"updated": None, "content": "No report yet.", "source": "", "games": []}
+latest_report = {"updated": None, "content": "No report yet.", "source": "", "games": [], "odds": []}
 
 @router.get("/paper-bets", response_model=List[schemas.PaperBetResponse])
 def get_paper_bets(db: Session = Depends(get_db)):
@@ -66,7 +66,8 @@ def post_report(data: dict):
         "updated": datetime.utcnow().isoformat(),
         "content": data.get("content", ""),
         "source": data.get("source", "unknown"),
-        "games": data.get("games", [])
+        "games": data.get("games", latest_report.get("games", [])),
+        "odds": data.get("odds", latest_report.get("odds", []))
     }
     return {"status": "received"}
 
