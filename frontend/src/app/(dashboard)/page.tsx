@@ -3,7 +3,8 @@
 import { useEffect, useState } from "react";
 
 export default function Home() {
-  const [opportunities, setOpportunities] = useState<any[]>([]);
+  const [games, setGames] = useState<any[]>([]);
+  const [analyses, setAnalyses] = useState<any[]>([]);
   const [performance, setPerformance] = useState<any>(null);
   const [loggedGames, setLoggedGames] = useState<Set<string>>(new Set());
   const [loading, setLoading] = useState(true);
@@ -12,52 +13,51 @@ export default function Home() {
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   const loadData = async () => {
+    setLoading(true);
     try {
       const betsRes = await fetch(`${apiUrl}/api/paper-bets`);
       const bets = await betsRes.json();
-      const games = new Set<string>();
+      const logged = new Set<string>();
       if (Array.isArray(bets)) {
         bets.forEach((b: any) => {
-          if (b.game) games.add(b.game);
+          if (b.game) logged.add(b.game);
         });
       }
-      setLoggedGames(games);
+      setLoggedGames(logged);
     } catch (e) {}
 
-    const matchups = [
-      { home: "Alabama", away: "Georgia", odds: -150 },
-      { home: "Ohio State", away: "Michigan", odds: -200 },
-      { home: "Texas", away: "Oklahoma", odds: -130 },
-      { home: "Oregon", away: "Washington", odds: -140 },
-      { home: "Penn State", away: "Ohio State", odds: 120 },
-      { home: "Notre Dame", away: "USC", odds: -110 },
-      { home: "LSU", away: "Alabama", odds: 160 },
-      { home: "Florida", away: "Georgia", odds: 180 },
-      { home: "Clemson", away: "Florida State", odds: -120 },
-      { home: "Miami", away: "Florida", odds: -110 },
-    ];
+    let gameList: any[] = [];
+    try {
+      const gamesRes = await fetch(`${apiUrl}/api/games?year=2026`);
+      const gamesData = await gamesRes.json();
+      gameList = (gamesData.games || [])
+        .filter((g: any) => g.home_team && g.away_team && !g.completed)
+        .slice(0, 15);
+      setGames(gameList);
+    } catch (e) {}
 
     const results = [];
-    for (const m of matchups) {
+    for (const g of gameList) {
       try {
         const res = await fetch(
-          `${apiUrl}/api/value?home_team=${encodeURIComponent(m.home)}&away_team=${encodeURIComponent(m.away)}&odds=${m.odds}&year=2026`
+          `${apiUrl}/api/value?home_team=${encodeURIComponent(g.home_team)}&away_team=${encodeURIComponent(g.away_team)}&odds=-110&year=2026`
         );
         const data = await res.json();
-        const gameName = `${m.away} @ ${m.home}`;
+        const gameName = `${g.away_team} @ ${g.home_team}`;
         results.push({
           gameName,
           matchup: gameName,
-          bet: `${m.home} Moneyline`,
-          odds: m.odds,
-          home_team: m.home,
-          away_team: m.away,
+          bet: `${g.home_team} Moneyline`,
+          odds: -110,
+          home_team: g.home_team,
+          away_team: g.away_team,
+          week: g.week,
           isValue: data.status === "VALUE",
           ...data,
         });
       } catch (e) {}
     }
-    setOpportunities(results);
+    setAnalyses(results);
 
     try {
       const perf = await fetch(`${apiUrl}/api/performance`);
@@ -102,20 +102,20 @@ export default function Home() {
     <div className="p-6 space-y-8">
       <div>
         <h1 className="text-2xl font-bold">EDGE Sports Intelligence</h1>
-        <p className="text-sm text-gray-400">Model Analysis — 2026 Season</p>
+        <p className="text-sm text-gray-400">Upcoming Games — 2026 Season</p>
       </div>
 
       {message && <div className="text-sm text-green-400">{message}</div>}
 
       <section>
-        <h2 className="text-lg font-semibold mb-3">Analyzed Games</h2>
+        <h2 className="text-lg font-semibold mb-3">Upcoming Games</h2>
         {loading ? (
-          <p>Analyzing...</p>
-        ) : opportunities.length === 0 ? (
-          <p className="text-gray-500">No games analyzed yet.</p>
+          <p>Loading games...</p>
+        ) : analyses.length === 0 ? (
+          <p className="text-gray-500">No upcoming games found.</p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
-            {opportunities.map((opp: any) => {
+            {analyses.map((opp: any) => {
               const isLogged = loggedGames.has(opp.gameName);
               return (
                 <div
@@ -127,6 +127,7 @@ export default function Home() {
                   }`}
                 >
                   <div className="font-semibold">{opp.matchup}</div>
+                  <div className="text-xs text-gray-400">Week {opp.week || "—"}</div>
                   <div className="text-sm mt-1">
                     {opp.bet} ({opp.odds > 0 ? "+" : ""}{opp.odds})
                   </div>
@@ -193,7 +194,7 @@ export default function Home() {
       </section>
 
       <p className="text-xs text-gray-500">
-        Paper trading only. Recommendations are model-based.
+        Paper trading only. Odds currently fixed at -110 until live odds are wired in.
       </p>
     </div>
   );
