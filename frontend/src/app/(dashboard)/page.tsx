@@ -44,18 +44,17 @@ export default function Home() {
           `${apiUrl}/api/value?home_team=${encodeURIComponent(m.home)}&away_team=${encodeURIComponent(m.away)}&odds=${m.odds}&year=2026`
         );
         const data = await res.json();
-        if (data.status === "VALUE") {
-          const gameName = `${m.away} @ ${m.home}`;
-          results.push({
-            gameName,
-            matchup: gameName,
-            bet: `${m.home} Moneyline`,
-            odds: m.odds,
-            home_team: m.home,
-            away_team: m.away,
-            ...data,
-          });
-        }
+        const gameName = `${m.away} @ ${m.home}`;
+        results.push({
+          gameName,
+          matchup: gameName,
+          bet: `${m.home} Moneyline`,
+          odds: m.odds,
+          home_team: m.home,
+          away_team: m.away,
+          isValue: data.status === "VALUE",
+          ...data,
+        });
       } catch (e) {}
     }
     setOpportunities(results);
@@ -103,32 +102,45 @@ export default function Home() {
     <div className="p-6 space-y-8">
       <div>
         <h1 className="text-2xl font-bold">EDGE Sports Intelligence</h1>
-        <p className="text-sm text-gray-400">Value Opportunities — 2026 Season</p>
+        <p className="text-sm text-gray-400">Model Analysis — 2026 Season</p>
       </div>
 
       {message && <div className="text-sm text-green-400">{message}</div>}
 
       <section>
-        <h2 className="text-lg font-semibold mb-3">Value Bets</h2>
+        <h2 className="text-lg font-semibold mb-3">Analyzed Games</h2>
         {loading ? (
           <p>Analyzing...</p>
         ) : opportunities.length === 0 ? (
-          <p className="text-gray-500">No value bets found in the current sample.</p>
+          <p className="text-gray-500">No games analyzed yet.</p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {opportunities.map((opp: any) => {
               const isLogged = loggedGames.has(opp.gameName);
               return (
-                <div key={opp.gameName} className="border border-green-600 bg-green-950/20 rounded p-4">
+                <div
+                  key={opp.gameName}
+                  className={`border rounded p-4 ${
+                    opp.isValue
+                      ? "border-green-600 bg-green-950/20"
+                      : "border-gray-700"
+                  }`}
+                >
                   <div className="font-semibold">{opp.matchup}</div>
                   <div className="text-sm mt-1">
                     {opp.bet} ({opp.odds > 0 ? "+" : ""}{opp.odds})
                   </div>
                   <div className="text-sm mt-2">
-                    Edge: <span className="text-green-400">{(opp.edge * 100).toFixed(1)}%</span>
+                    Edge:{" "}
+                    <span className={opp.isValue ? "text-green-400" : "text-red-400"}>
+                      {(opp.edge * 100).toFixed(1)}%
+                    </span>
                   </div>
                   <div className="text-sm">
-                    Model: {(opp.estimated_probability * 100).toFixed(1)}%
+                    Model: {((opp.estimated_probability || 0) * 100).toFixed(1)}%
+                  </div>
+                  <div className="text-xs mt-1 text-gray-400">
+                    {opp.isValue ? "VALUE" : "NO VALUE"}
                   </div>
                   <button
                     onClick={() => logPaperBet(opp)}
