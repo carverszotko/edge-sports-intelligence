@@ -38,6 +38,7 @@ export default function SimulationLab() {
   const [weather, setWeather] = useState("clear");
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+  const [status, setStatus] = useState("");
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
@@ -56,12 +57,30 @@ export default function SimulationLab() {
     setShowAway(false);
   };
 
+  const fetchWithRetry = async (url: string, retries = 3) => {
+    for (let i = 0; i < retries; i++) {
+      try {
+        const controller = new AbortController();
+        const timeout = setTimeout(() => controller.abort(), 45000);
+        const res = await fetch(url, { signal: controller.signal });
+        clearTimeout(timeout);
+        if (res.ok) return res;
+      } catch (e) {
+        if (i === retries - 1) throw e;
+        setStatus(`Backend waking up... attempt ${i + 2}`);
+        await new Promise(r => setTimeout(r, 5000));
+      }
+    }
+    throw new Error("Failed after retries");
+  };
+
   const runSim = async () => {
     if (!home || !away) return;
     setLoading(true);
     setResult(null);
+    setStatus("Starting simulation...");
     try {
-      const res = await fetch(
+      const res = await fetchWithRetry(
         `${apiUrl}/api/simulate?home_team=${encodeURIComponent(home)}&away_team=${encodeURIComponent(away)}`
       );
       const data = await res.json();
@@ -70,8 +89,10 @@ export default function SimulationLab() {
         data.home_win_probability = Math.max(0, Math.min(1, data.home_win_probability + adj * 0.01));
       }
       setResult(data);
+      setStatus("");
     } catch (e) {
-      setResult({ error: "Simulation failed. Check that the backend is awake." });
+      setResult({ error: "Simulation failed. Backend may still be waking up — try again in a moment." });
+      setStatus("");
     }
     setLoading(false);
   };
@@ -140,6 +161,8 @@ export default function SimulationLab() {
       >
         {loading ? "Simulating..." : "Run Simulation"}
       </button>
+
+      {status && <p className="text-sm text-yellow-400 mt-2">{status}</p>}
 
       {result && !result.error && (
         <div className="mt-6 border border-gray-700 rounded p-4 max-w-md text-sm space-y-3">
