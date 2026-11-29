@@ -5,15 +5,20 @@ import { useEffect, useState } from "react";
 export default function LiveScanner() {
   const [report, setReport] = useState<any>(null);
   const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   const load = async () => {
+    setError("");
     try {
       const res = await fetch(`${apiUrl}/api/report`);
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
       setReport(data);
-    } catch (e) {}
+    } catch (e: any) {
+      setError(e.message || "Failed to load");
+    }
     setLoading(false);
   };
 
@@ -28,14 +33,17 @@ export default function LiveScanner() {
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-2">Live Scanner</h1>
-      <p className="text-sm text-gray-400 mb-6">Games from Live Games Scanner</p>
+      <p className="text-sm text-gray-400 mb-4">API: {apiUrl}</p>
 
-      {loading ? (
-        <p>Loading...</p>
-      ) : games.length === 0 ? (
+      {loading && <p>Loading...</p>}
+      {error && <p className="text-red-400">Error: {error}</p>}
+
+      {!loading && !error && games.length === 0 && (
         <p className="text-gray-500">No live games reported yet.</p>
-      ) : (
-        <div className="space-y-3">
+      )}
+
+      {games.length > 0 && (
+        <div className="space-y-3 mb-6">
           {games.map((g: any, i: number) => (
             <div key={i} className="border border-gray-700 rounded p-4 text-sm">
               <div className="font-medium">{g.away_team} @ {g.home_team}</div>
@@ -47,15 +55,15 @@ export default function LiveScanner() {
                   {g.away_score ?? "—"} - {g.home_score ?? "—"}
                 </div>
               )}
-              {g.details && <div className="text-xs text-gray-500 mt-1">{g.details}</div>}
             </div>
           ))}
         </div>
       )}
 
-      {report?.updated && (
-        <p className="text-xs text-gray-500 mt-4">Last update: {report.updated}</p>
-      )}
+      <details className="text-xs text-gray-500">
+        <summary>Raw report</summary>
+        <pre className="mt-2 overflow-auto max-h-64">{JSON.stringify(report, null, 2)}</pre>
+      </details>
     </div>
   );
 }
