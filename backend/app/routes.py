@@ -26,8 +26,7 @@ from agents.risk_quality.performance_analyst import analyze_performance
 
 router = APIRouter()
 
-# Simple in-memory store for the latest report
-latest_report = {"updated": None, "content": "No report yet."}
+latest_report = {"updated": None, "content": "No report yet.", "source": "", "games": []}
 
 @router.get("/paper-bets", response_model=List[schemas.PaperBetResponse])
 def get_paper_bets(db: Session = Depends(get_db)):
@@ -62,18 +61,17 @@ def get_paper_bet(bet_id: int, db: Session = Depends(get_db)):
 
 @router.post("/report")
 def post_report(data: dict):
-    """Receive a report from the Odds Monitor bot or other sources"""
     global latest_report
     latest_report = {
         "updated": datetime.utcnow().isoformat(),
         "content": data.get("content", ""),
-        "source": data.get("source", "unknown")
+        "source": data.get("source", "unknown"),
+        "games": data.get("games", [])
     }
     return {"status": "received"}
 
 @router.get("/report")
 def get_report():
-    """Get the latest report"""
     return latest_report
 
 @router.get("/games")
