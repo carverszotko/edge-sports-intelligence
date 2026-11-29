@@ -12,6 +12,16 @@ export default function Home() {
 
   const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
+  const findOdds = (game: any, oddsList: any[]) => {
+    if (!oddsList || !Array.isArray(oddsList)) return -110;
+    const match = oddsList.find(
+      (o: any) =>
+        o.home_team?.toLowerCase().includes(game.home_team?.toLowerCase()) ||
+        game.home_team?.toLowerCase().includes(o.home_team?.toLowerCase())
+    );
+    return match?.home_odds || -110;
+  };
+
   const loadData = async () => {
     setLoading(true);
     try {
@@ -27,19 +37,22 @@ export default function Home() {
     } catch (e) {}
 
     let gameList: any[] = [];
+    let oddsList: any[] = [];
     try {
       const reportRes = await fetch(`${apiUrl}/api/report`);
       const reportData = await reportRes.json();
       setReport(reportData);
       gameList = reportData.games || [];
+      oddsList = reportData.odds || [];
     } catch (e) {}
 
     const results = [];
     for (const g of gameList) {
       if (!g.home_team || !g.away_team) continue;
+      const odds = findOdds(g, oddsList);
       try {
         const res = await fetch(
-          `${apiUrl}/api/value?home_team=${encodeURIComponent(g.home_team)}&away_team=${encodeURIComponent(g.away_team)}&odds=-110&year=2026`
+          `${apiUrl}/api/value?home_team=${encodeURIComponent(g.home_team)}&away_team=${encodeURIComponent(g.away_team)}&odds=${odds}&year=2026`
         );
         const data = await res.json();
         const gameName = `${g.away_team} @ ${g.home_team}`;
@@ -47,7 +60,7 @@ export default function Home() {
           gameName,
           matchup: gameName,
           bet: `${g.home_team} Moneyline`,
-          odds: -110,
+          odds,
           home_team: g.home_team,
           away_team: g.away_team,
           home_score: g.home_score,
@@ -113,7 +126,7 @@ export default function Home() {
 
       {report?.content && (
         <div className="text-sm border border-gray-700 rounded p-3">
-          <div className="text-xs text-gray-500 mb-1">Latest from Live Games Scanner</div>
+          <div className="text-xs text-gray-500 mb-1">Latest Report</div>
           <div>{report.content}</div>
           {report.updated && (
             <div className="text-xs text-gray-500 mt-1">Updated: {report.updated}</div>
@@ -126,7 +139,7 @@ export default function Home() {
         {loading ? (
           <p>Loading games...</p>
         ) : analyses.length === 0 ? (
-          <p className="text-gray-500">No current games from the scanner yet. Check back in a few minutes.</p>
+          <p className="text-gray-500">No current games from the scanner yet.</p>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {analyses.map((opp: any) => {
@@ -215,7 +228,7 @@ export default function Home() {
       </section>
 
       <p className="text-xs text-gray-500">
-        Games and scores come from the Live Games Scanner. Odds fixed at -110 until live odds are wired.
+        Games and scores from Live Games Scanner. Odds from Odds Monitor when available.
       </p>
     </div>
   );
