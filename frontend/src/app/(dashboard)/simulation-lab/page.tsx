@@ -3,41 +3,43 @@
 import { useState } from "react";
 
 const teams = [
-  "Alabama", "Arizona", "Arizona State", "Arkansas", "Auburn",
-  "Baylor", "Boston College", "BYU", "California", "Clemson",
-  "Colorado", "Duke", "Florida", "Florida State", "Georgia",
-  "Georgia Tech", "Illinois", "Indiana", "Iowa", "Iowa State",
-  "Kansas", "Kansas State", "Kentucky", "LSU", "Louisville",
-  "Maryland", "Miami", "Michigan", "Michigan State", "Minnesota",
-  "Mississippi State", "Missouri", "Nebraska", "North Carolina",
+  "Alabama", "Arizona", "Arizona State", "Arkansas", "Auburn", "Baylor",
+  "Boston College", "BYU", "California", "Clemson", "Colorado", "Duke",
+  "Florida", "Florida State", "Georgia", "Georgia Tech", "Illinois",
+  "Indiana", "Iowa", "Iowa State", "Kansas", "Kansas State", "Kentucky",
+  "LSU", "Louisville", "Maryland", "Miami", "Michigan", "Michigan State",
+  "Minnesota", "Mississippi State", "Missouri", "Nebraska", "North Carolina",
   "NC State", "Northwestern", "Notre Dame", "Ohio State", "Oklahoma",
   "Oklahoma State", "Ole Miss", "Oregon", "Oregon State", "Penn State",
-  "Pittsburgh", "Purdue", "Rutgers", "South Carolina", "Stanford",
-  "Syracuse", "TCU", "Tennessee", "Texas", "Texas A&M",
-  "Texas Tech", "UCLA", "USC", "Utah", "Vanderbilt",
-  "Virginia", "Virginia Tech", "Wake Forest", "Washington",
-  "Washington State", "West Virginia", "Wisconsin"
+  "Pittsburgh", "Purdue", "Rutgers", "South Carolina", "Southern Cal",
+  "Stanford", "Syracuse", "TCU", "Tennessee", "Texas", "Texas A&M",
+  "Texas Tech", "UCLA", "USC", "Utah", "Vanderbilt", "Virginia",
+  "Virginia Tech", "Wake Forest", "Washington", "Washington State",
+  "West Virginia", "Wisconsin"
 ].sort();
 
 const weatherOptions = [
   { label: "Clear", value: "clear", adjustment: 0 },
-  { label: "Rain", value: "rain", adjustment: -2.5 },
-  { label: "Cold", value: "cold", adjustment: -1.5 },
-  { label: "Windy", value: "windy", adjustment: -1.0 },
-  { label: "Rain + Wind", value: "rain_wind", adjustment: -3.5 },
-  { label: "Cold + Wind", value: "cold_wind", adjustment: -2.5 },
+  { label: "Sunny", value: "sunny", adjustment: 1 },
+  { label: "Rainy", value: "rainy", adjustment: -2 },
+  { label: "Cold", value: "cold", adjustment: -1 },
+  { label: "Windy", value: "windy", adjustment: -1 },
+  { label: "Rainy + Windy", value: "rainy_windy", adjustment: -3 },
+  { label: "Cold + Windy", value: "cold_windy", adjustment: -2 },
 ];
 
 export default function SimulationLab() {
-  const [home, setHome] = useState("Alabama");
-  const [away, setAway] = useState("Georgia");
-  const [homeSearch, setHomeSearch] = useState("Alabama");
-  const [awaySearch, setAwaySearch] = useState("Georgia");
+  const [home, setHome] = useState("");
+  const [away, setAway] = useState("");
+  const [homeSearch, setHomeSearch] = useState("");
+  const [awaySearch, setAwaySearch] = useState("");
   const [showHome, setShowHome] = useState(false);
   const [showAway, setShowAway] = useState(false);
   const [weather, setWeather] = useState("clear");
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
+
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
 
   const filteredHome = teams.filter(t => t.toLowerCase().includes(homeSearch.toLowerCase()));
   const filteredAway = teams.filter(t => t.toLowerCase().includes(awaySearch.toLowerCase()));
@@ -55,46 +57,41 @@ export default function SimulationLab() {
   };
 
   const runSim = async () => {
+    if (!home || !away) return;
     setLoading(true);
+    setResult(null);
     try {
       const res = await fetch(
-        `http://127.0.0.1:8000/api/simulate?home_team=${home}&away_team=${away}&simulations=10000`
+        `${apiUrl}/api/simulate?home_team=${encodeURIComponent(home)}&away_team=${encodeURIComponent(away)}`
       );
       const data = await res.json();
-
-      // Apply simple weather adjustment to expected scores
       const adj = weatherOptions.find(w => w.value === weather)?.adjustment || 0;
-      if (data.average_home_score) {
-        data.average_home_score = Math.max(0, data.average_home_score + adj);
-        data.average_away_score = Math.max(0, data.average_away_score + adj);
+      if (data.home_win_probability != null) {
+        data.home_win_probability = Math.max(0, Math.min(1, data.home_win_probability + adj * 0.01));
       }
-      data.weather = weather;
       setResult(data);
     } catch (e) {
-      setResult({ error: "Failed to run simulation" });
+      setResult({ error: "Simulation failed. Check that the backend is awake." });
     }
     setLoading(false);
   };
 
-  const homeWinPct = result?.home_win_probability ? result.home_win_probability * 100 : 0;
-  const awayWinPct = result?.away_win_probability ? result.away_win_probability * 100 : 0;
-
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-4">Simulation Lab</h1>
+      <p className="text-sm text-gray-400 mb-6">Monte Carlo simulation with weather</p>
 
-      <div className="grid md:grid-cols-2 gap-4 mb-4">
+      <div className="grid md:grid-cols-2 gap-4 max-w-2xl mb-4">
         <div className="relative">
-          <label className="text-sm text-gray-400">Home Team</label>
           <input
             value={homeSearch}
             onChange={(e) => { setHomeSearch(e.target.value); setShowHome(true); }}
             onFocus={() => setShowHome(true)}
-            placeholder="Search teams..."
-            className="w-full border border-gray-600 bg-gray-800 p-2 rounded mt-1"
+            placeholder="Home team"
+            className="w-full border border-gray-600 bg-gray-800 p-2 rounded"
           />
           {showHome && (
-            <div className="absolute z-10 w-full bg-gray-900 border border-gray-700 rounded mt-1 max-h-48 overflow-y-auto">
+            <div className="absolute z-10 w-full max-h-48 overflow-y-auto border border-gray-600 bg-gray-900 rounded mt-1">
               {filteredHome.map(t => (
                 <div key={t} onClick={() => selectHome(t)} className="p-2 hover:bg-gray-700 cursor-pointer text-sm">
                   {t}
@@ -105,16 +102,15 @@ export default function SimulationLab() {
         </div>
 
         <div className="relative">
-          <label className="text-sm text-gray-400">Away Team</label>
           <input
             value={awaySearch}
             onChange={(e) => { setAwaySearch(e.target.value); setShowAway(true); }}
             onFocus={() => setShowAway(true)}
-            placeholder="Search teams..."
-            className="w-full border border-gray-600 bg-gray-800 p-2 rounded mt-1"
+            placeholder="Away team"
+            className="w-full border border-gray-600 bg-gray-800 p-2 rounded"
           />
           {showAway && (
-            <div className="absolute z-10 w-full bg-gray-900 border border-gray-700 rounded mt-1 max-h-48 overflow-y-auto">
+            <div className="absolute z-10 w-full max-h-48 overflow-y-auto border border-gray-600 bg-gray-900 rounded mt-1">
               {filteredAway.map(t => (
                 <div key={t} onClick={() => selectAway(t)} className="p-2 hover:bg-gray-700 cursor-pointer text-sm">
                   {t}
@@ -125,12 +121,11 @@ export default function SimulationLab() {
         </div>
       </div>
 
-      <div className="mb-4">
-        <label className="text-sm text-gray-400">Weather</label>
+      <div className="max-w-2xl mb-4">
         <select
           value={weather}
           onChange={(e) => setWeather(e.target.value)}
-          className="w-full border border-gray-600 bg-gray-800 p-2 rounded mt-1"
+          className="w-full border border-gray-600 bg-gray-800 p-2 rounded"
         >
           {weatherOptions.map(w => (
             <option key={w.value} value={w.value}>{w.label}</option>
@@ -140,41 +135,28 @@ export default function SimulationLab() {
 
       <button
         onClick={runSim}
-        disabled={loading}
-        className="bg-blue-600 px-4 py-2 rounded disabled:opacity-50 mb-6"
+        disabled={loading || !home || !away}
+        className="bg-blue-600 px-4 py-2 rounded disabled:opacity-50"
       >
-        {loading ? "Running..." : "Run Simulation"}
+        {loading ? "Simulating..." : "Run Simulation"}
       </button>
 
       {result && !result.error && (
-        <div className="border border-gray-700 rounded p-4">
-          <div className="text-sm text-gray-400 mb-2">Weather: {result.weather}</div>
-          <div className="mb-4">
-            <div className="flex justify-between text-sm mb-1">
-              <span>{home}</span>
-              <span>{away}</span>
-            </div>
-            <div className="h-6 bg-gray-800 rounded overflow-hidden flex">
-              <div className="bg-blue-500 h-full" style={{ width: `${homeWinPct}%` }} />
-              <div className="bg-red-500 h-full" style={{ width: `${awayWinPct}%` }} />
-            </div>
-            <div className="flex justify-between text-xs mt-1">
-              <span>{homeWinPct.toFixed(1)}%</span>
-              <span>{awayWinPct.toFixed(1)}%</span>
-            </div>
+        <div className="mt-6 border border-gray-700 rounded p-4 max-w-md text-sm space-y-3">
+          <div className="font-medium">{away} @ {home}</div>
+          <div>Home Win Probability: {((result.home_win_probability || 0) * 100).toFixed(1)}%</div>
+          <div className="w-full bg-gray-700 rounded h-4">
+            <div
+              className="bg-blue-500 h-4 rounded"
+              style={{ width: `${(result.home_win_probability || 0) * 100}%` }}
+            />
           </div>
-
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            <div>Avg Home Score: {result.average_home_score?.toFixed(1)}</div>
-            <div>Avg Away Score: {result.average_away_score?.toFixed(1)}</div>
-            <div>Avg Margin: {result.average_margin}</div>
-            <div>Close Games: {(result.close_game_probability * 100).toFixed(1)}%</div>
-          </div>
-          <div className="text-xs text-gray-500 mt-3">{result.notes}</div>
+          {result.average_margin != null && <div>Avg Margin: {result.average_margin}</div>}
+          <div className="text-xs text-gray-500">Weather: {weatherOptions.find(w => w.value === weather)?.label}</div>
         </div>
       )}
 
-      {result?.error && <p className="text-red-400">{result.error}</p>}
+      {result?.error && <p className="text-red-400 mt-4">{result.error}</p>}
     </div>
   );
 }
