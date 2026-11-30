@@ -1,4 +1,5 @@
 import os
+import json
 import requests
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -26,7 +27,25 @@ from agents.risk_quality.performance_analyst import analyze_performance
 
 router = APIRouter()
 
-latest_report = {"updated": None, "content": "No report yet.", "source": "", "games": [], "odds": []}
+REPORT_FILE = "latest_report.json"
+
+def load_report():
+    if os.path.exists(REPORT_FILE):
+        try:
+            with open(REPORT_FILE, "r") as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {"updated": None, "content": "No report yet.", "source": "", "games": [], "odds": []}
+
+def save_report(data):
+    try:
+        with open(REPORT_FILE, "w") as f:
+            json.dump(data, f)
+    except Exception:
+        pass
+
+latest_report = load_report()
 
 @router.get("/paper-bets", response_model=List[schemas.PaperBetResponse])
 def get_paper_bets(db: Session = Depends(get_db)):
@@ -69,6 +88,7 @@ def post_report(data: dict):
         "games": data.get("games", latest_report.get("games", [])),
         "odds": data.get("odds", latest_report.get("odds", []))
     }
+    save_report(latest_report)
     return {"status": "received"}
 
 @router.get("/report")
