@@ -6,21 +6,23 @@ export default function BetTracker() {
   const [bets, setBets] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
 
+  const apiUrl = process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/api/paper-bets")
-      .then(res => res.json())
-      .then(data => {
+    const load = async () => {
+      try {
+        const res = await fetch(`${apiUrl}/api/paper-bets`);
+        const data = await res.json();
         setBets(Array.isArray(data) ? data : []);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
+      } catch (e) {}
+      setLoading(false);
+    };
+    load();
   }, []);
 
   return (
     <div className="p-6">
       <h1 className="text-2xl font-bold mb-4">Bet Tracker</h1>
-      <p className="text-sm text-gray-400 mb-6">Paper trading history</p>
-
       {loading ? (
         <p>Loading...</p>
       ) : bets.length === 0 ? (
@@ -30,12 +32,10 @@ export default function BetTracker() {
           {bets.map((bet: any) => (
             <div key={bet.id} className="border border-gray-700 rounded p-4 text-sm">
               <div className="font-medium">{bet.game}</div>
-              <div className="text-gray-300">
-                {bet.selection} @ {bet.odds > 0 ? "+" : ""}{bet.odds}
-              </div>
-              <div className="text-gray-400">Stake: ${bet.stake}</div>
-              {bet.result && <div>Result: {bet.result}</div>}
-              {bet.notes && <div className="text-xs text-gray-500 mt-1">{bet.notes}</div>}
+              <div>Selection: {bet.selection}</div>
+              <div>Odds: {bet.odds > 0 ? "+" : ""}{bet.odds}</div>
+              <div>Stake: ${bet.stake}</div>
+              {bet.notes && <div className="text-xs text-gray-400 mt-1">{bet.notes}</div>}
             </div>
           ))}
         </div>
